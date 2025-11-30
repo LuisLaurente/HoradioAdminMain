@@ -1,0 +1,5 @@
+# Ignorar archivos de entorno con secretos
+.env
+
+# Ignorar la carpeta del entorno virtual
+venv/
