@@ -1,7 +1,7 @@
 from flask import Blueprint, request, jsonify, session, redirect, url_for, current_app
 from authlib.integrations.flask_client import OAuth
-from models.user import db, User # Asegúrate de que 'db' y 'User' estén correctamente importados
-from models.event import UserSettings # Asegúrate de que 'UserSettings' esté correctamente importado
+from models.user import db, User 
+from models.event import UserSettings 
 from datetime import datetime
 import os
 
@@ -9,7 +9,6 @@ import os
 auth_bp = Blueprint('auth', __name__)
 
 # Inicialización de la extensión OAuth (Global)
-# **Importante:** Esta variable global debe ser accesible para las rutas.
 oauth = OAuth()
 
 def init_oauth(app):
@@ -21,7 +20,8 @@ def init_oauth(app):
         name='google',
         client_id=os.environ.get('GOOGLE_CLIENT_ID', 'your-google-client-id'),
         client_secret=os.environ.get('GOOGLE_CLIENT_SECRET', 'your-google-client-secret'),
-        server_metadata_url='https://accounts.google.com/.well-known/openid_configuration',
+        # 💡 CORRECCIÓN APLICADA: CAMBIO DE '_' A '-'
+        server_metadata_url='https://accounts.google.com/.well-known/openid-configuration', 
         client_kwargs={
             'scope': 'openid email profile'
         }
@@ -34,12 +34,9 @@ def init_oauth(app):
 def login():
     """Iniciar el proceso de autenticación con Google."""
     try:
-        # 💡 CORRECCIÓN AQUÍ: Accedemos directamente al cliente de Google registrado
-        # a través del objeto 'oauth' global usando el nombre 'google'.
         google = oauth.google
         
         if not google:
-            # Esta comprobación es útil si la inicialización (init_oauth) falló
             return jsonify({'error': 'Cliente Google OAuth no configurado correctamente. Verifique init_oauth.'}), 500
             
         # URL de redirección después de la autenticación
@@ -49,14 +46,12 @@ def login():
         return google.authorize_redirect(redirect_uri)
         
     except Exception as e:
-        # Se ha incluido el error específico para ayudar a la depuración
         return jsonify({'error': f'Error en el proceso de login: {str(e)}'}), 500
 
 @auth_bp.route('/callback')
 def callback():
     """Callback después de la autenticación con Google."""
     try:
-        # 💡 CORRECCIÓN AQUÍ: Accedemos directamente al cliente de Google registrado
         google = oauth.google
         
         if not google:
@@ -66,14 +61,16 @@ def callback():
         token = google.authorize_access_token()
         
         if not token:
-            return jsonify({'error': 'No se pudo obtener el token de acceso'}), 400
+            if 'error' in request.args:
+                 error_description = request.args.get('error_description', 'Autenticación cancelada por el usuario o error desconocido.')
+                 return jsonify({'error': f'Fallo en la autenticación: {error_description}'}), 400
+            return jsonify({'error': 'No se pudo obtener el token de acceso (token vacío)'}), 400
             
         # Obtener información del usuario
-        # Authlib lo obtiene automáticamente al solicitar el token si el scope incluye 'openid'
         user_info = token.get('userinfo') 
         
         if not user_info:
-            return jsonify({'error': 'No se pudo obtener la información del usuario'}), 400
+            return jsonify({'error': 'No se pudo obtener la información del usuario desde el token'}), 400
             
         # Buscar o crear el usuario en la base de datos
         user = User.query.filter_by(google_id=user_info['sub']).first()
@@ -90,7 +87,7 @@ def callback():
                 last_login=datetime.utcnow()
             )
             db.session.add(user)
-            db.session.flush() # Obtener el ID antes del commit final
+            db.session.flush() 
             
             # Crear configuraciones por defecto para el usuario
             user_settings = UserSettings(
@@ -114,7 +111,7 @@ def callback():
         session['user_email'] = user.email
         session['user_picture'] = user.picture
         
-        # Redirigir al dashboard (asumiendo que '/' es el dashboard)
+        # Redirigir al dashboard 
         return redirect('/')
         
     except Exception as e:
@@ -145,7 +142,7 @@ def get_current_user():
             
         return jsonify({
             'authenticated': True,
-            'user': user.to_dict()
+            'user': user.to_dict() 
         }), 200
         
     except Exception as e:
